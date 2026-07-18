@@ -133,7 +133,9 @@ with tab_record:
     st.subheader("New Entry Registration Form")
     
     with st.form("journal_entry_form", clear_on_submit=True):
-        input_date = st.date_input("Date:", datetime.date.today())
+
+        # Locate this line inside your existing Tab 1 code framework block:
+        input_date = st.date_input("Date:", datetime.date.today(), format="DD/MM/YYYY")
         input_desc = st.text_area("Description:", height=150, placeholder="Describe task specifics...")
         
         input_time = st.selectbox("Time Spent:", ["less than 1 hour", "more than 1 hour"])
