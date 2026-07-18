@@ -11,12 +11,13 @@ import io
 import datetime
 
 # =========================================================================
-# 🔒 GOOGLE SHEETS SETUP & CONFIGURATION
+# 🔒 GOOGLE SHEETS SETUP & CONFIGURATION (SECRETS METHOD)
 # =========================================================================
 def get_google_sheet():
-    """Initializes connection to the Google Sheet using Streamlit Secrets."""
+    """Initializes connection using secure Streamlit Secrets framework."""
     try:
         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
+        # Reads configuration maps directly from .streamlit/secrets.toml
         creds_dict = dict(st.secrets["gcp_service_account"])
         creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
         client = gspread.authorize(creds)
@@ -30,7 +31,7 @@ def get_google_sheet():
 # 📄 WORD DOCUMENT CUSTOM GENERATION MODULE
 # =========================================================================
 def add_page_number(run):
-    """Injects a dynamic field code tracking element for page numbering."""
+    """Injects field codes directly into openXML structure for top center page tracking."""
     fldChar1 = OxmlElement('w:fldChar')
     fldChar1.set(qn('w:fldCharType'), 'begin')
     instrText = OxmlElement('w:instrText')
@@ -48,22 +49,22 @@ def add_page_number(run):
     r.append(fldChar3)
 
 def build_appraisal_document(records_list, start_str, end_str):
-    """Compiles appraisal records into a highly formatted Word Document."""
+    """Compiles tabular rows data into landscape word file matching constraints."""
     doc = Document()
     
-    # Configure precise landscape page settings specified: Width 11.5, Height 8.5
+    # Page Dimension Settings: Width 11.5, Height 8.5 inches (Landscape)
     section = doc.sections[0]
     section.orientation = WD_ORIENT.LANDSCAPE
     section.page_width = Inches(11.5)
     section.page_height = Inches(8.5)
     
-    # Enforce strict 0.5-inch boundary margins all around
+    # Margin settings: 0.5 inches on all sides
     section.top_margin = Inches(0.5)
     section.bottom_margin = Inches(0.5)
     section.left_margin = Inches(0.5)
     section.right_margin = Inches(0.5)
     
-    # Setup Center-Top Header Page Numbers
+    # Header Page Number Assignment
     header = section.header
     header_p = header.paragraphs[0]
     header_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -72,7 +73,7 @@ def build_appraisal_document(records_list, start_str, end_str):
     header_run.font.size = Pt(12)
     add_page_number(header_run)
     
-    # Document Title Setup (Font Size 16)
+    # Header Title Text (Size 16)
     title_p = doc.add_paragraph()
     title_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     title_run = title_p.add_run(f"DAILY TEACHING APPRAISAL JOURNAL REPORT ({start_str} to {end_str})")
@@ -80,17 +81,16 @@ def build_appraisal_document(records_list, start_str, end_str):
     title_run.font.size = Pt(16)
     title_run.font.bold = True
     
-    doc.add_paragraph("\n") # Formatting space
+    doc.add_paragraph("\n") 
     
-    # Initialize Table Grid Frame Matrix Structures
+    # Initialize Table Structure
     table = doc.add_table(rows=1, cols=5)
     table.style = 'Table Grid'
     
-    # Define explicit landscape proportional widths
     col_widths = [Inches(1.5), Inches(4.0), Inches(1.5), Inches(1.5), Inches(2.0)]
     headers = ["DATE", "DESCRIPTION", "TIME SPENT", "PROGRESS", "EVIDENCES"]
     
-    # Format and populate header row rows (Font Size 12, Bold)
+    # Headers Setup (Size 12, Bold)
     hdr_cells = table.rows[0].cells
     for i, header_text in enumerate(headers):
         hdr_cells[i].text = header_text
@@ -102,7 +102,7 @@ def build_appraisal_document(records_list, start_str, end_str):
             r.font.size = Pt(12)
             r.font.bold = True
             
-    # Populate matching records context fields rows (Font Size 12)
+    # Rows Context Insertion (Size 12)
     for item in records_list:
         row_cells = table.add_row().cells
         data_fields = [item[0], item[1], item[2], item[3], item[4]]
@@ -115,7 +115,6 @@ def build_appraisal_document(records_list, start_str, end_str):
                 r.font.name = 'Arial'
                 r.font.size = Pt(12)
                 
-    # Direct binary buffer export conversion streams
     file_stream = io.BytesIO()
     doc.save(file_stream)
     file_stream.seek(0)
@@ -127,7 +126,6 @@ def build_appraisal_document(records_list, start_str, end_str):
 st.set_page_config(layout="wide", page_title="Appraisal Tracker Portal")
 st.title("🗃️ School Appraisal Daily Journal Portal")
 
-# Define target workspace structure tabs panels
 tab_record, tab_preview = st.tabs(["📝 Recording Task", "👁️ Preview Journal"])
 
 # --- TAB 1: RECORDING TASK ---
@@ -136,12 +134,12 @@ with tab_record:
     
     with st.form("journal_entry_form", clear_on_submit=True):
         input_date = st.date_input("Date:", datetime.date.today())
-        input_desc = st.text_area("Description:", height=150, placeholder="Describe work done...")
+        input_desc = st.text_area("Description:", height=150, placeholder="Describe task specifics...")
         
         input_time = st.selectbox("Time Spent:", ["less than 1 hour", "more than 1 hour"])
         input_status = st.selectbox("Progress / Status:", ["On-going", "Completed", "On-progress", "Terminated"])
         
-        input_evidence = st.text_area("Evidences / Remarks:", height=100, placeholder="Enter URL links or additional notes...")
+        input_evidence = st.text_area("Evidences / Remarks:", height=100, placeholder="Add tracking URLs or evaluation remarks...")
         
         submit_btn = st.form_submit_button("RECORD TASK ENTRY", type="primary")
         
@@ -152,17 +150,12 @@ with tab_record:
                 sheet_conn = get_google_sheet()
                 if sheet_conn is not None:
                     try:
-                        # CRITICAL CHANGE: Standardize to DD/MM/YYYY format string for storage
                         formatted_date_str = input_date.strftime("%d/%m/%Y")
-                        
-                        # Prepare payload array configuration vectors
                         row_payload = [formatted_date_str, input_desc, input_time, input_status, input_evidence]
-                        
-                        # Append straight onto cloud linked workspace arrays ledger sheets
                         sheet_conn.append_row(row_payload)
                         st.success(f"Transaction recorded successfully using format: {formatted_date_str}")
                     except Exception as ex:
-                        st.error(f"Write operation failure tracking sequence: {ex}")
+                        st.error(f"Write operation failure: {ex}")
 
 # --- TAB 2: PREVIEW JOURNAL ---
 with tab_preview:
@@ -172,7 +165,6 @@ with tab_preview:
     filter_start = c1.date_input("DATE START:", datetime.date.today() - datetime.timedelta(days=7))
     filter_end = c2.date_input("DATE ENDS:", datetime.date.today())
     
-    # Display the range chosen by user for clarity in UI using DD/MM/YYYY layout
     start_display_str = filter_start.strftime("%d/%m/%Y")
     end_display_str = filter_end.strftime("%d/%m/%Y")
     st.caption(f"Selected Query Interval: **{start_display_str}** to **{end_display_str}**")
@@ -196,21 +188,18 @@ with tab_preview:
                         for r in data_pool:
                             if len(r) >= 1:
                                 try:
-                                    # CRITICAL CHANGE: Parse strings using the strict DD/MM/YYYY mask structure
                                     row_dt = datetime.datetime.strptime(r[0].strip(), "%d/%m/%Y").date()
-                                    
-                                    # Perform linear calendar comparison match checks
                                     if filter_start <= row_dt <= filter_end:
                                         while len(r) < 5:
                                             r.append("")
                                         filtered_dataset.append(r)
                                 except ValueError:
-                                    continue # Gracefully skip rows mismatching the expected date format
+                                    continue
                                     
                         st.session_state['cached_records'] = filtered_dataset
                         st.session_state['search_range'] = (start_display_str, end_display_str)
                 except Exception as ex:
-                    st.error(f"Read operation data fetch exception sequence: {ex}")
+                    st.error(f"Read operation data fetch exception: {ex}")
             
             display_pool = st.session_state.get('cached_records', [])
             range_labels = st.session_state.get('search_range', (start_display_str, end_display_str))
@@ -218,24 +207,19 @@ with tab_preview:
             if display_pool:
                 st.write(f"### Found {len(display_pool)} entries within {range_labels[0]} and {range_labels[1]}:")
                 
-                # Transform rows directly into dictionary grids for the UI preview table frame
                 structured_df = []
                 for entry in display_pool:
                     structured_df.append({
-                        "DATE": entry[0], # Already formatted as DD/MM/YYYY from sheet rows storage
+                        "DATE": entry[0],
                         "DESCRIPTION": entry[1],
                         "TIME SPENT": entry[2],
                         "PROGRESS": entry[3],
                         "EVIDENCES": entry[4]
                     })
                 
-                # Renders the clean data grid preview
                 st.table(structured_df)
-                
-                # Build Word Document injecting the current range boundaries
                 docx_buffer = build_appraisal_document(display_pool, range_labels[0], range_labels[1])
                 
-                # Clean clean download conversion button trigger
                 st.download_button(
                     label="📥 Download Displayed JOURNAL Into Word Document",
                     data=docx_buffer,
